@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Danış və öyrən</title><link rel="manifest" href="manifest.webmanifest">
+<style>
+body{font-family:system-ui,sans-serif;background:#eef6f6;color:#12343b;margin:0 auto;max-width:600px;padding:12px;font-size:19px;color-scheme:light}
+button,select{font:inherit;min-height:56px;border:2px solid #0f6e78;border-radius:14px;background:#fff;color:#12343b;padding:8px 14px;margin:4px}
+.on,.main{background:#0f6e78;color:#fff}nav{display:flex;flex-wrap:wrap}nav button{flex:1}
+.w{font-size:44px;font-weight:700;text-align:center;margin:16px 0;overflow-wrap:anywhere}
+svg{width:100%;background:#fff;border-radius:14px}audio{width:100%}.c{text-align:center}
+</style></head><body>
+<nav id="nav"></nav><main id="m"></main>
+<script>
+const S=s=>s.split(' ');
+const fill=a=>Array.from({length:30},(_,i)=>a[i%a.length]);
+const R=[
+['Heca: ra',fill(S('ra rə re rı ri ro rö ru rü'))],
+['Heca: ar',fill(S('ar ər er ır ir or ör ur ür'))],
+['Heca: ara',fill(S('ara ərə ere ırı iri oro örö uru ürü'))],
+['Əvvəldə R',S('raket radio rahat rayon ramka rəng rəsm rəf rəqs rəqəm rəssam rəndə reyhan resept reklam rels rezin rəfiqə ritm rütubət robot roman rollik ruh rubl rübab rüb rütbə rəvan rəhbər')],
+['Ortada R',S('arı armud qarpız qarışqa xoruz dərs mərci sarı qarğa qardaş bardaq pərdə qırmızı burun qurbağa xurma parta dırnaq sürü ördək körpü tərəzi kirpi durna bayraq torpaq yarpaq arzu corab darvaza')],
+['Sonda R',S('nar qar zər şir pendir xiyar bazar divar şəhər yer tər nur dəmir kömür zəncir motor traktor çinar bahar səhər təkər açar hasar çadır dəftər şəkər bir anbar ciyər doktor')],
+['Cümlələr',['Arı uçur.','Rəna rəsm çəkir.','Qardaşım bazardan nar alır.','Qırmızı qarpız şirindir.','Körpənin rəngli şarı var.','Pəncərədən bir sərçə görünür.']],
+['Hekayə',['Rəna bazara getdi. O, nar və armud aldı. Sonra qardaşı ilə birlikdə yedi.','Ramin parkda qırmızı top gördü. Top ağacın arxasında idi. Ramin onu sahibinə verdi.']]];
+const CK=['çi-çək','çö-rək','kü-çə','ke-çi','çə-kic','çək-mə','ki-çik','kü-çük','çö-kək'];
+const G=[ /* sual, variantlar (birinci düzgündür), izah */
+['Bu, mənim ... .','kitabım|kitabın|kitabı','“Mənim” sözündən sonra -ım gəlir.'],
+['Bir alma, çoxlu ... .','almalar|alma|almanı','Cəm şəkilçisi -lar, -lər olur.'],
+['Bu, Aysunun ... .','çantasıdır|çantamdır|çantandır','Aysunun əşyası: çanta-sı.'],
+['Mən məktəb... gedirəm.','ə|də|dən','Hara? Məktəbə (yönlük hal).'],
+['Mən kitab... oxuyuram.','ı|a|da','Nəyi? Kitabı (təsirlik hal).'],
+['Pişik ev...dir.','də|ə|dən','Harada? Evdə (yerlik hal).'],
+['Atam iş... gəldi.','dən|də|ə','Haradan? İşdən (çıxışlıq hal).'],
+['Sən rəsm ... .','çəkirsən|çəkirəm|çəkir','“Sən” ilə -sən gəlir.'],
+['Dünən mən parka ... .','getdim|gedirəm|gedəcəyəm','Dünən keçmiş zamandır.'],
+['İndi o, su ... .','içir|içdi|içəcək','İndi baş verir: indiki zaman.'],
+['Sabah biz nənəmgilə ... .','gedəcəyik|getdik|gedirik','Sabah gələcək zamandır.'],
+['Hansı söz isimdir?','stol|qaçmaq|gözəl','İsim əşyanın, insanın, heyvanın adıdır.']];
+const O=['Mən dünən məktəbə getdim','Anam dadlı çörək bişirir','Biz sabah parka gedəcəyik','Kiçik pişik süd içir'];
+
+const db=new Promise((ok,no)=>{const r=indexedDB.open('danis',1);r.onupgradeneeded=()=>r.result.createObjectStore('e',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=no});
+const tx=async(f,w)=>{const d=await db;return new Promise((ok,no)=>{const t=d.transaction('e',w?'readwrite':'readonly'),q=f(t.objectStore('e'));t.oncomplete=()=>ok(q.result);t.onerror=no})};
+const all=()=>tx(s=>s.getAll()),put=o=>tx(s=>s.put(o),1);
+const $=id=>document.getElementById(id),day=(d=new Date())=>d.toLocaleDateString('sv');
+function el(tag,text,fn,cls){const e=document.createElement(tag);e.textContent=text||'';if(fn)e.onclick=fn;if(cls)e.className=cls;return e}
+function add(...x){$('m').append(...x)}
+function audio(b){const a=el('audio');a.controls=true;a.src=URL.createObjectURL(b);return a}
+
+async function speak(t){
+ const m=(await all()).filter(x=>x.k==='model'&&x.w===t).pop();
+ if(m)return new Audio(URL.createObjectURL(m.blob)).play();
+ const v=speechSynthesis.getVoices().find(v=>/^az/i.test(v.lang));
+ if(!v)return alert('Telefonda Azərbaycan səsi tapılmadı. Valideyn “Nümunəni yaz” düyməsi ilə sözü oxusun.');
+ const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.rate=.7;speechSynthesis.speak(u)}
+
+let rec;
+function recorder(label,done){const b=el('button',label,async()=>{
+ if(rec&&rec.state==='recording')return rec.stop();
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[],r=new MediaRecorder(s);rec=r;
+  r.ondataavailable=e=>parts.push(e.data);
+  r.onstop=()=>{s.getTracks().forEach(t=>t.stop());b.textContent=label;done(new Blob(parts,{type:r.mimeType}))};
+  r.start();b.textContent='⏹ Dayandır'}
+ catch(e){alert('Mikrofona icazə verilməyib.')}},'main');return b}
+
+function task(word,text,type){
+ const out=el('div');
+ add(el('div',text,0,'w'),el('button','🔊 Dinlə',()=>speak(word)),
+ recorder('🎤 Mən deyim',async blob=>{
+  const o={k:'say',type,w:word,d:day(),blob};o.id=await put(o);
+  out.replaceChildren(audio(blob),el('p','Valideyn qiymətləndirsin:'));
+  [['✅ Düzgün',100],['🟡 Qismən',50],['L kimi',0],['Səs düşdü',0],['❌ Səhv',0],['🔁 Əmin deyiləm',null]].forEach(([n,s])=>
+   out.append(el('button',n,async()=>{o.score=s;o.note=n;await put(o);out.replaceChildren(el('p',s===null?'Gəl bir də deyək.':'Yadda saxlanıldı. Afərin, çalışdın!'))})))}),
+ recorder('Nümunəni yaz (valideyn)',b=>put({k:'model',w:word,blob:b})),out)}
+
+let st=0,i=0;
+async function pr(){
+ const sel=el('select');R.forEach((r,n)=>sel.add(new Option((n+1)+'. '+r[0],n,false,n===st)));
+ sel.onchange=()=>{st=+sel.value;i=0;show('r')};
+ const L=R[st][1],w=L[i%L.length];add(sel);
+ task(w,w,'R');
+ add(el('button','Növbəti ➡',async()=>{
+  const last={};(await all()).forEach(x=>{if(x.k==='say'&&x.score!=null)last[x.w]=x.score});
+  const weak=L.map((x,n)=>last[x]<100&&x!==w?n:-1).filter(n=>n>=0);
+  i=weak.length&&Math.random()<.35?weak[Math.random()*weak.length|0]:i+1;show('r')}))}
+
+function mouth(){
+ const box=el('div');
+ const draw=l=>{box.innerHTML=`<svg viewBox="0 0 300 200"><path d="M20 60Q130 0 215 55L235 75" fill="none" stroke="#c77" stroke-width="12"/><path d="M230 72l14 4-6 32-12-4z" fill="#fff" stroke="#555"/><path fill="#e8858f" d="${l?'M30 190Q60 100 140 120Q195 120 216 62Q235 120 225 190Z':'M30 190Q60 100 140 115Q190 130 216 64Q235 120 225 190Z'}">${l?'':'<animate attributeName="d" dur="0.3s" repeatCount="indefinite" values="M30 190Q60 100 140 115Q190 130 216 64Q235 120 225 190Z;M30 190Q60 100 140 115Q190 130 220 90Q235 120 225 190Z;M30 190Q60 100 140 115Q190 130 216 64Q235 120 225 190Z"/>'}</path></svg>`;
+  box.append(el('p',l?'L: dilin ucu yuxarı dişlərin arxasında qalır, hava dilin yanlarından keçir.':'R: dilin ucu yuxarı dişlərin arxasındakı qabarcığa yüngülcə toxunub ayrılır (yavaşıdılmış göstərilir).'))};
+ add(el('button','R-ə bax',()=>draw(false)),el('button','L-ə bax',()=>draw(true)),box);draw(false)}
+
+let c=0;
+function ck(){const w=CK[c%CK.length],full=w.replace('-','');
+ add(el('p','Əvvəl hecalarla, sonra bütöv de.',0,'c'));task(full,w+'  →  '+full,'ÇK');
+ add(el('button','Növbəti ➡',()=>{c++;show('c')}))}
+
+let g=0;
+function gr(){const [q,v,why]=G[g%G.length],a=v.split('|'),msg=el('p');let first=true;
+ add(el('div',q,0,'w'));
+ [...a].sort(()=>Math.random()-.5).forEach(x=>add(el('button',x,()=>{const ok=x===a[0];
+  if(first){put({k:'gr',w:q,d:day(),score:ok?100:0});first=false}
+  msg.textContent=(ok?'✅ Düzdür! ':'Bir də yoxla. ')+why})));
+ add(msg,el('button','Növbəti ➡',()=>{g++;show('g')}))}
+
+let s=0;
+function so(){const t=O[s%O.length],line=el('div','',0,'w'),msg=el('div'),pick=[],bs=[];
+ add(el('p','Sözləri düz sıra ilə seç.'),line);
+ t.split(' ').sort(()=>Math.random()-.5).forEach(x=>{const b=el('button',x,()=>{
+  pick.push(x);b.disabled=true;line.textContent=pick.join(' ');
+  if(pick.length===bs.length){const ok=line.textContent===t;put({k:'gr',w:t,d:day(),score:ok?100:0});
+   msg.textContent=ok?'✅ Düzdür! İndi cümləni de.':'Belə olmalıdır: '+t+'. Kim, nə vaxt, haraya, sonda nə etdi.'}});bs.push(b);add(b)});
+ add(msg);task(t,'🗣','Cümlə');
+ add(el('button','Təmizlə',()=>show('s')),el('button','Növbəti ➡',()=>{s++;show('s')}))}
+
+async function par(){
+ const E=(await all()).filter(x=>x.k!=='model'),says=E.filter(x=>x.k==='say');
+ add(el('p','Bu gün: '+E.filter(x=>x.d===day()).length+' tapşırıq. Plan (20–30 dəq): 10 dəq R, 5 dəq Ç-K, 5 dəq qrammatika, 5 dəq cümlə.'));
+ [['R',says.filter(x=>x.type==='R')],['Qrammatika və cümlə sırası',E.filter(x=>x.k==='gr')]].forEach(([n,a])=>{
+  for(const days of [7,30]){const h=el('div');let bars='';
+   for(let k=0;k<days;k++){const d=new Date();d.setDate(d.getDate()-days+1+k);const z=a.filter(x=>x.d===day(d)&&x.score!=null);
+    if(z.length){const p=z.reduce((t,x)=>t+x.score,0)/z.length;bars+=`<rect x="${k*300/days}" y="${100-p}" width="${250/days}" height="${p+2}" fill="#0f6e78"/>`}}
+   h.innerHTML=`<svg viewBox="0 0 300 102">${bars}</svg>`;add(el('p',n+', son '+days+' gün (orta bal, 0–100)'),h)}});
+ const bad={};E.forEach(x=>{if(x.score<100&&x.score!=null)bad[x.w]=(bad[x.w]||0)+1});
+ add(el('p','Çətin olanlar: '+(Object.entries(bad).sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0]+' ('+x[1]+')').join(', ')||'hələ yoxdur')));
+ says.slice(-30).reverse().forEach(o=>{const d=el('div');d.append(el('p',`${o.d}: ${o.w} — ${o.note||'qiymətsiz'}`),audio(o.blob));
+  [['Düzgün',100],['Qismən',50],['Səhv',0]].forEach(([n,v])=>d.append(el('button',n,async()=>{o.note=n;o.score=v;await put(o);show('p')})));
+  d.append(el('button','Sil',async()=>{await tx(q=>q.delete(o.id),1);show('p')}));add(d)});
+ add(el('button','Bütün yazıları və nəticələri sil',async()=>{if(confirm('Hər şey silinsin?')){await tx(q=>q.clear(),1);show('p')}}))}
+
+const P={r:['R səsi',pr],a:['Ağız',mouth],c:['Ç və K',ck],g:['Qrammatika',gr],s:['Cümlə',so],p:['Valideyn',par]};
+function show(k){if(rec&&rec.state==='recording'){rec.onstop=null;rec.stream.getTracks().forEach(t=>t.stop());rec.stop()}
+ $('m').replaceChildren();$('nav').replaceChildren(...Object.entries(P).map(([j,v])=>el('button',v[0],()=>show(j),j===k?'on':'')));P[k][1]()}
+show('r');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
